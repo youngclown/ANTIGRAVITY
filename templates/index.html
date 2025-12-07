@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Analysis Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: 'Inter', sans-serif; }
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #333; rounded: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+    <!-- Header -->
+    <header class="h-14 border-b border-[#2a2a2a] flex items-center px-4 justify-between bg-[#1a1a1a]">
+        <div class="flex items-center gap-2">
+            <span class="text-xl font-bold text-blue-500">ANTIGRAVITY</span>
+            <span class="text-xs text-gray-500 px-2 py-0.5 border border-[#333] rounded">BETA</span>
+        </div>
+        <button onclick="triggerAnalysis()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm transition-colors">
+            Run Analysis
+        </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-auto p-4 bg-[#121212]">
+        <!-- Market Indices -->
+        <section class="mb-6">
+            <h2 class="text-sm font-bold text-gray-300 mb-2">Market Indices</h2>
+            <div id="market-indices-container" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- RSI Pullback Opportunities -->
+        <section class="mb-6" id="rsi-pullback-section">
+            <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="toggleRsiPullback()">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-gray-300">🎯 RSI 눌림목 매수 기회</h2>
+                    <span class="text-xs text-gray-500" id="rsi-count">0개</span>
+                    <div class="relative group">
+                        <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                        <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-80 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                            <div class="font-bold mb-2 text-white">RSI 눌림목 전략이란?</div>
+                            <div class="space-y-1 text-gray-300">
+                                <div>✓ <span class="text-green-400">상승추세</span>를 유지하는 종목</div>
+                                <div>✓ <span class="text-yellow-400">일시적 과매도</span> 상태 (RSI≤50)</div>
+                                <div>✓ <span class="text-blue-400">60일선 근처</span> 지지</div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600">
+                                <div class="font-bold mb-1 text-white">매수강도 (0-10)</div>
+                                <div class="text-gray-400">
+                                    <div>8-10: 🟢 즉시 매수 검토</div>
+                                    <div>6-7: 🟡 관심 종목</div>
+                                    <div>3-5: 🟠 관망</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <svg id="rsi-toggle-icon" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+            <div id="rsi-pullback-container" class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 hidden">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- Volatility Breakout Opportunities -->
+        <section class="mb-6" id="vb-section">
+            <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="toggleVolatilityBreakout()">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-gray-300">🚀 변동성 돌파 전략</h2>
+                    <span class="text-xs text-gray-500" id="vb-count">0개</span>
+                    <div class="relative group">
+                        <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                        <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-80 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                            <div class="font-bold mb-2 text-white">래리 윌리엄스 변동성 돌파 전략</div>
+                            <div class="space-y-1 text-gray-300">
+                                <div>✓ 매수: 현재가 > <span class="text-green-400">시가 + (전일변동폭 × 0.5)</span></div>
+                                <div>✓ <span class="text-yellow-400">강한 모멘텀</span>만 진입</div>
+                                <div>✓ <span class="text-blue-400">하락장 방어력</span> 우수</div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600">
+                                <div class="font-bold mb-1 text-white">돌파 강도 (0-10)</div>
+                                <div class="text-gray-400">
+                                    <div>8-10: 🟢 강력한 돌파</div>
+                                    <div>6-7: 🟡 돌파 진행 중</div>
+                                    <div>3-5: 🟠 돌파 임박</div>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600 text-gray-400 text-[10px]">
+                                ⚠️ 횡보장에서는 휩소(whipsaw) 주의
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <svg id="vb-toggle-icon" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+            <div id="vb-container" class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 hidden">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <div class="grid grid-cols-12 gap-6">
+            <!-- Chart Section (Left) -->
+            <div class="col-span-12 lg:col-span-8 flex flex-col gap-6">
+                <div class="h-[600px] border border-[#2a2a2a] rounded p-4 relative flex flex-col">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <h2 class="text-sm font-bold text-gray-300">Price Chart</h2>
+                            <span id="summary-chart-ticker" class="text-xs text-blue-400 font-mono ml-2"></span>
+                        </div>
+                        <!-- Time Range Buttons -->
+                        <div class="flex items-center gap-1 bg-[#1a1a1a] rounded p-0.5 border border-[#333]">
+                            <button onclick="setChartRange('1D')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="1D">1D</button>
+                            <button onclick="setChartRange('1W')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="1W">1W</button>
+                            <button onclick="setChartRange('1M')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="1M">1M</button>
+                            <button onclick="setChartRange('3M')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="3M">3M</button>
+                            <button onclick="setChartRange('6M')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="6M">6M</button>
+                            <button onclick="setChartRange('1Y')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-white bg-[#333] rounded" data-range="1Y">1Y</button>
+                            <button onclick="setChartRange('5Y')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="5Y">5Y</button>
+                            <button onclick="setChartRange('All')" class="chart-range-btn px-2 py-0.5 text-[10px] font-medium text-gray-400 hover:text-white hover:bg-[#333] rounded" data-range="All">All</button>
+                        </div>
+                    </div>
+                    <div id="summary-chart-container" class="flex-1 w-full relative"></div>
+                </div>
+            </div>
+
+            <!-- Recommendations List (Right) -->
+            <div class="col-span-12 lg:col-span-4 flex flex-col gap-6">
+                <div class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 h-[600px] overflow-hidden flex flex-col">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-bold text-gray-300">전체 종목 (점수순)</h2>
+                            <div class="relative group">
+                                <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                                <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-64 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                                    <div class="font-bold mb-2 text-white">투자 등급 기준</div>
+                                    <div class="space-y-1 text-gray-300">
+                                        <div><span class="text-blue-400">S (80-100)</span>: 강력 매수</div>
+                                        <div><span class="text-blue-300">A (70-79)</span>: 매수</div>
+                                        <div><span class="text-green-400">B (60-69)</span>: 보유</div>
+                                        <div><span class="text-yellow-400">C (50-59)</span>: 주의</div>
+                                        <div><span class="text-red-400">D (0-49)</span>: 회피</div>
+                                    </div>
+                                    <div class="mt-2 pt-2 border-t border-gray-600 text-gray-400">
+                                        점수 = Wave(40%) + 수급(30%) + 기술(30%)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <span class="text-xs text-gray-500" id="stock-count">0개</span>
+                    </div>
+                    <div class="overflow-auto flex-1">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="text-xs text-gray-500 border-b border-[#333] sticky top-0 bg-[#1a1a1a]">
+                                <tr>
+                                    <th class="p-2">Ticker</th>
+                                    <th class="p-2 text-right">Price</th>
+                                    <th class="p-2 text-right">Return</th>
+                                    <th class="p-2 text-center">Grade</th>
+                                </tr>
+                            </thead>
+                            <tbody id="holdings-table-body" class="text-sm text-gray-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Check if Lightweight Charts library is loaded
+        if (typeof LightweightCharts === 'undefined') {
+            console.error('Lightweight Charts library failed to load!');
+            alert('차트 라이브러리 로딩 실패. 페이지를 새로고침(Ctrl+F5)해주세요.');
+        } else {
+            console.log('Lightweight Charts loaded successfully:', LightweightCharts);
+        }
+
+        let summaryChart;
+        let summaryCandleSeries;
+        let summaryVolumeSeries;
+        let currentChartData = { candles: [], volumes: [] };
+        let currentRange = '1Y';
+
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/api/portfolio');
+                const data = await response.json();
+
+                if (data.market_indices) renderMarketIndices(data.market_indices);
+                if (data.top_holdings) {
+                    renderHoldingsTable(data.top_holdings);
+                    if (data.top_holdings.length > 0) {
+                        updateSummaryChart(data.top_holdings[0].ticker);
+                    }
+                }
+
+                // Load RSI Pullback opportunities
+                loadRsiPullback();
+
+                // Load Volatility Breakout opportunities
+                loadVolatilityBreakout();
+            } catch (e) {
+                console.error("Error:", e);
+            }
+        }
+
+        async function loadRsiPullback() {
+            try {
+                const response = await fetch('/api/rsi-pullback');
+                const data = await response.json();
+
+                if (data.stocks) {
+                    renderRsiPullback(data.stocks);
+                }
+            } catch (e) {
+                console.error("Error loading RSI pullback:", e);
+            }
+        }
+
+        function toggleRsiPullback() {
+            const container = document.getElementById('rsi-pullback-container');
+            const icon = document.getElementById('rsi-toggle-icon');
+
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                container.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function renderRsiPullback(stocks) {
+            const container = document.getElementById('rsi-pullback-container');
+            const countElement = document.getElementById('rsi-count');
+
+            countElement.innerText = stocks && stocks.length > 0 ? `${stocks.length}개` : '0개';
+
+            if (!stocks || stocks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">현재 RSI 눌림목 조건을 만족하는 종목이 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${stocks.map(stock => {
+                        const strengthBar = '█'.repeat(stock.strength);
+                        const strengthColor = stock.strength >= 7 ? 'text-green-400' : stock.strength >= 5 ? 'text-yellow-400' : 'text-orange-400';
+                        const gradeColor = stock.grade === 'S' || stock.grade === 'A' ? 'bg-blue-900 text-blue-200' :
+                                           stock.grade === 'B' ? 'bg-green-900 text-green-200' :
+                                           stock.grade === 'C' ? 'bg-yellow-900 text-yellow-200' :
+                                           'bg-red-900 text-red-200';
+                        return `
+                            <div class="bg-[#252525] border border-[#333] rounded p-3 hover:bg-[#2a2a2a] transition-colors cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                                <div class="flex items-start justify-between mb-2">
+                                    <div>
+                                        <div class="font-bold text-white">${stock.name}</div>
+                                        <div class="text-xs text-gray-500">${stock.ticker}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.grade}</span>
+                                </div>
+                                <div class="text-lg font-bold text-white mb-1">${stock.price.toLocaleString()}원</div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>RSI: ${stock.rsi.toFixed(0)}</span> |
+                                    <span>MA60: ${stock.ma60.toLocaleString()}</span>
+                                </div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs text-gray-400">매수강도:</span>
+                                    <span class="${strengthColor} text-xs font-mono">${strengthBar} ${stock.strength}/10</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
+                                    ${stock.reason}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        async function loadVolatilityBreakout() {
+            try {
+                const response = await fetch('/api/volatility-breakout');
+                const data = await response.json();
+
+                if (data.stocks) {
+                    renderVolatilityBreakout(data.stocks);
+                }
+            } catch (e) {
+                console.error("Error loading volatility breakout:", e);
+            }
+        }
+
+        function toggleVolatilityBreakout() {
+            const container = document.getElementById('vb-container');
+            const icon = document.getElementById('vb-toggle-icon');
+
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                container.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function renderVolatilityBreakout(stocks) {
+            const container = document.getElementById('vb-container');
+            const countElement = document.getElementById('vb-count');
+
+            countElement.innerText = stocks && stocks.length > 0 ? `${stocks.length}개` : '0개';
+
+            if (!stocks || stocks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">현재 변동성 돌파 조건을 만족하는 종목이 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${stocks.map(stock => {
+                        const strengthBar = '█'.repeat(stock.strength);
+                        const strengthColor = stock.strength >= 7 ? 'text-green-400' : stock.strength >= 5 ? 'text-yellow-400' : 'text-orange-400';
+                        const gradeColor = stock.grade === 'S' || stock.grade === 'A' ? 'bg-blue-900 text-blue-200' :
+                                           stock.grade === 'B' ? 'bg-green-900 text-green-200' :
+                                           stock.grade === 'C' ? 'bg-yellow-900 text-yellow-200' :
+                                           'bg-red-900 text-red-200';
+                        const targetDiff = ((stock.target - stock.price) / stock.price * 100).toFixed(1);
+                        const targetColor = targetDiff > 0 ? 'text-green-400' : 'text-red-400';
+                        return `
+                            <div class="bg-[#252525] border border-[#333] rounded p-3 hover:bg-[#2a2a2a] transition-colors cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                                <div class="flex items-start justify-between mb-2">
+                                    <div>
+                                        <div class="font-bold text-white">${stock.name}</div>
+                                        <div class="text-xs text-gray-500">${stock.ticker}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.grade}</span>
+                                </div>
+                                <div class="text-lg font-bold text-white mb-1">${stock.price.toLocaleString()}원</div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>목표가: ${stock.target.toLocaleString()}원</span>
+                                    <span class="${targetColor} ml-1">(${targetDiff > 0 ? '+' : ''}${targetDiff}%)</span>
+                                </div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs text-gray-400">돌파강도:</span>
+                                    <span class="${strengthColor} text-xs font-mono">${strengthBar} ${stock.strength}/10</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
+                                    ${stock.reason}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderMarketIndices(indices) {
+            const container = document.getElementById('market-indices-container');
+            container.innerHTML = indices.map(idx => {
+                const colorClass = idx.color === 'red' ? 'text-[#FF4560]' : 'text-[#2962FF]';
+                return `
+                    <div class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-3 flex flex-col items-center justify-center hover:bg-[#252525] transition-colors">
+                        <span class="text-xs text-gray-400 mb-1">${idx.name}</span>
+                        <span class="text-lg font-bold text-white mb-1">${idx.price}</span>
+                        <span class="text-xs font-medium ${colorClass}">${idx.change} (${idx.change_pct.toFixed(2)}%)</span>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderHoldingsTable(holdings) {
+            const tbody = document.getElementById('holdings-table-body');
+            const countElement = document.getElementById('stock-count');
+
+            countElement.innerText = `${holdings.length}개`;
+
+            tbody.innerHTML = holdings.map(stock => {
+                const returnColor = stock.return_pct >= 0 ? 'text-red-400' : 'text-blue-400';
+                const gradeColor = stock.grade === 'S' || stock.grade === 'A' ? 'bg-blue-900 text-blue-200' :
+                                   stock.grade === 'B' ? 'bg-green-900 text-green-200' :
+                                   stock.grade === 'C' ? 'bg-yellow-900 text-yellow-200' :
+                                   'bg-red-900 text-red-200';
+                return `
+                    <tr class="border-b border-gray-800 hover:bg-gray-800 cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                        <td class="p-2">
+                            <div class="font-bold text-white">${stock.name}</div>
+                            <div class="text-xs text-gray-500">${stock.ticker}</div>
+                        </td>
+                        <td class="p-2 text-right">${stock.price.toLocaleString()}</td>
+                        <td class="p-2 text-right ${returnColor}">${stock.return_pct.toFixed(1)}%</td>
+                        <td class="p-2 text-center">
+                            <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.grade}</span>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        async function updateSummaryChart(ticker) {
+            const container = document.getElementById('summary-chart-container');
+
+            // Check if library is available
+            if (typeof LightweightCharts === 'undefined') {
+                console.error('LightweightCharts is not defined!');
+                container.innerHTML = '<div style="color: #EF4444; padding: 20px;">차트 라이브러리 로딩 실패. Ctrl+F5로 새로고침 해주세요.</div>';
+                return;
+            }
+
+            try {
+                // Remove existing chart first
+                if (summaryChart) {
+                    summaryChart.remove();
+                    summaryChart = null;
+                    summaryCandleSeries = null;
+                    summaryVolumeSeries = null;
+                }
+
+                container.innerHTML = ''; // Clear
+
+                const response = await fetch(`/api/stock/${ticker}`);
+                const data = await response.json();
+
+                console.log(`Loading chart for ${ticker}:`, data);
+
+                if (data.error) {
+                    console.error("API Error:", data.error);
+                    container.innerHTML = '<div style="color: #EF4444; padding: 20px;">Error loading chart data</div>';
+                    return;
+                }
+
+                document.getElementById('summary-chart-ticker').innerText = data.metrics.name || ticker;
+
+                if (!data.price_history || data.price_history.length === 0) {
+                    console.warn("No price history available for", ticker);
+                    container.innerHTML = '<div style="color: #FFA500; padding: 20px;">No price data available for this stock</div>';
+                    return;
+                }
+
+                console.log(`Loaded ${data.price_history.length} data points`);
+
+                currentChartData.candles = data.price_history;
+                currentChartData.volumes = data.price_history.map(d => ({ time: d.time, value: d.volume }));
+
+                // Create new chart
+                summaryChart = LightweightCharts.createChart(container, {
+                    layout: { background: { color: '#121212' }, textColor: '#D1D5DB' },
+                    grid: { vertLines: { color: '#2a2a2a' }, horzLines: { color: '#2a2a2a' } },
+                    width: container.clientWidth,
+                    height: container.clientHeight,
+                    handleScroll: true,
+                    handleScale: true,
+                });
+
+                summaryCandleSeries = summaryChart.addCandlestickSeries({
+                    upColor: '#EF4444', downColor: '#3B82F6', borderVisible: false, wickUpColor: '#EF4444', wickDownColor: '#3B82F6',
+                });
+                summaryVolumeSeries = summaryChart.addHistogramSeries({
+                    color: '#26a69a', priceFormat: { type: 'volume' }, priceScaleId: '',
+                });
+                summaryChart.priceScale('').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+
+                setChartRange(currentRange);
+
+                new ResizeObserver(entries => {
+                    if (entries[0].contentRect) {
+                        summaryChart.applyOptions({ width: entries[0].contentRect.width, height: entries[0].contentRect.height });
+                    }
+                }).observe(container);
+
+            } catch (e) {
+                console.error("Chart Error:", e);
+                container.innerHTML = '<div style="color: #EF4444; padding: 20px;">Error loading chart: ' + e.message + '</div>';
+            }
+        }
+
+        function setChartRange(range) {
+            currentRange = range;
+            // Update buttons
+            document.querySelectorAll('.chart-range-btn').forEach(btn => {
+                if (btn.dataset.range === range) {
+                    btn.classList.add('text-white', 'bg-[#333]');
+                    btn.classList.remove('text-gray-400');
+                } else {
+                    btn.classList.remove('text-white', 'bg-[#333]');
+                    btn.classList.add('text-gray-400');
+                }
+            });
+
+            if (summaryChart && currentChartData.candles.length > 0) {
+                const filtered = filterDataByRange(currentChartData.candles, currentChartData.volumes, range);
+                summaryCandleSeries.setData(filtered.candles);
+                summaryVolumeSeries.setData(filtered.volumes);
+                summaryChart.timeScale().fitContent();
+            }
+        }
+
+        function filterDataByRange(candles, volumes, range) {
+            if (!candles || candles.length === 0) {
+                console.warn("No candles to filter");
+                return { candles: [], volumes: [] };
+            }
+            if (range === 'All') {
+                console.log("Showing all data:", candles.length, "candles");
+                return { candles, volumes };
+            }
+
+            const lastCandleTime = candles[candles.length - 1].time;
+            const lastDate = new Date(lastCandleTime);
+            let startDate = new Date(lastDate);
+
+            switch (range) {
+                case '1D': startDate.setDate(lastDate.getDate() - 1); break;
+                case '1W': startDate.setDate(lastDate.getDate() - 7); break;
+                case '1M': startDate.setMonth(lastDate.getMonth() - 1); break;
+                case '3M': startDate.setMonth(lastDate.getMonth() - 3); break;
+                case '6M': startDate.setMonth(lastDate.getMonth() - 6); break;
+                case '1Y': startDate.setFullYear(lastDate.getFullYear() - 1); break;
+                case '5Y': startDate.setFullYear(lastDate.getFullYear() - 5); break;
+            }
+
+            const startTime = startDate.getTime();
+            const filteredCandles = candles.filter(d => new Date(d.time).getTime() >= startTime);
+            const filteredVolumes = volumes.filter(d => new Date(d.time).getTime() >= startTime);
+
+            console.log(`Filtered ${range}: ${filteredCandles.length} candles (from ${candles.length})`);
+
+            // If filtered result is empty, show more data
+            if (filteredCandles.length === 0) {
+                console.warn(`No data for ${range}, showing all available data`);
+                return { candles, volumes };
+            }
+
+            return { candles: filteredCandles, volumes: filteredVolumes };
+        }
+
+        async function triggerAnalysis() {
+            if (confirm("Run new analysis? This may take a few minutes.")) {
+                await fetch('/api/run-analysis', { method: 'POST' });
+                alert("Analysis started in background.");
+            }
+        }
+
+        // Init
+        updateDashboard();
+    </script>
+</body>
+</html>
