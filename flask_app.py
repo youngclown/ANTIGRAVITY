@@ -17,6 +17,7 @@ DATA_DIR = '.'
 ANALYSIS_FILE = 'wave_transition_analysis_results.csv'
 PRICES_FILE = 'daily_prices.csv'
 HISTORY_FILE = 'recommendation_history.csv'
+DIVIDEND_FILE = 'dividend_opportunities.csv'
 
 # Ticker Mapping (Simple fallback, ideally load from a file)
 TICKER_TO_YAHOO_MAP = {}
@@ -287,6 +288,120 @@ def get_volatility_breakout():
                 'reason': row['vb_reason'],
                 'grade': row['investment_grade'],
                 'rsi': float(row['rsi'])
+            })
+
+        return jsonify({'stocks': stocks_list})
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/bollinger-squeeze')
+def get_bollinger_squeeze():
+    """Get Bollinger Squeeze opportunity stocks"""
+    try:
+        if not os.path.exists(ANALYSIS_FILE):
+            return jsonify({'error': 'Analysis file not found. Please run analysis first.'})
+
+        df = pd.read_csv(ANALYSIS_FILE, dtype={'ticker': str})
+        df['ticker'] = df['ticker'].apply(lambda x: str(x).zfill(6))
+
+        # Filter Bollinger Squeeze opportunities
+        bb_stocks = df[df['bb_squeeze'] == True].copy()
+
+        if bb_stocks.empty:
+            return jsonify({'stocks': []})
+
+        # Sort by strength
+        bb_stocks = bb_stocks.sort_values('bb_squeeze_strength', ascending=False)
+
+        stocks_list = []
+        for _, row in bb_stocks.iterrows():
+            stocks_list.append({
+                'ticker': row['ticker'],
+                'name': row['name'],
+                'price': float(row['current_price']),
+                'strength': int(row['bb_squeeze_strength']),
+                'reason': row['bb_squeeze_reason'],
+                'grade': row['investment_grade'],
+                'rsi': float(row['rsi']),
+                'mfi': float(row['mfi'])
+            })
+
+        return jsonify({'stocks': stocks_list})
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/mfi-divergence')
+def get_mfi_divergence():
+    """Get MFI Divergence opportunity stocks"""
+    try:
+        if not os.path.exists(ANALYSIS_FILE):
+            return jsonify({'error': 'Analysis file not found. Please run analysis first.'})
+
+        df = pd.read_csv(ANALYSIS_FILE, dtype={'ticker': str})
+        df['ticker'] = df['ticker'].apply(lambda x: str(x).zfill(6))
+
+        # Filter MFI Divergence opportunities
+        mfi_stocks = df[df['mfi_divergence'] == True].copy()
+
+        if mfi_stocks.empty:
+            return jsonify({'stocks': []})
+
+        # Sort by strength
+        mfi_stocks = mfi_stocks.sort_values('mfi_div_strength', ascending=False)
+
+        stocks_list = []
+        for _, row in mfi_stocks.iterrows():
+            stocks_list.append({
+                'ticker': row['ticker'],
+                'name': row['name'],
+                'price': float(row['current_price']),
+                'strength': int(row['mfi_div_strength']),
+                'reason': row['mfi_div_reason'],
+                'grade': row['investment_grade'],
+                'rsi': float(row['rsi']),
+                'mfi': float(row['mfi'])
+            })
+
+        return jsonify({'stocks': stocks_list})
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/dividend-stocks')
+def get_dividend_stocks():
+    """Get dividend investment opportunity stocks"""
+    try:
+        if not os.path.exists(DIVIDEND_FILE):
+            return jsonify({'error': 'Dividend file not found. Please run dividend_analysis.py first.'})
+
+        df = pd.read_csv(DIVIDEND_FILE, dtype={'ticker': str})
+        df['ticker'] = df['ticker'].apply(lambda x: str(x).zfill(6))
+
+        # Sort by dividend score
+        df = df.sort_values('dividend_score', ascending=False)
+
+        stocks_list = []
+        for _, row in df.iterrows():
+            stocks_list.append({
+                'ticker': row['ticker'],
+                'name': row['name'],
+                'price': float(row['current_price']),
+                'annual_dividend': float(row['annual_dividend']),
+                'dividend_yield': float(row['dividend_yield']),
+                'dividend_growth_rate': float(row['dividend_growth_rate']),
+                'dividend_score': float(row['dividend_score']),
+                'dividend_grade': row['dividend_grade'],
+                'long_term_strength': int(row['long_term_strength']),
+                'long_term_reason': row['long_term_reason'],
+                'payout_ratio': float(row['payout_ratio']),
+                'years_with_dividends': int(row['years_with_dividends']),
+                'five_year_avg_yield': float(row['five_year_avg_yield']),
+                'three_year_avg_dividend': float(row['three_year_avg_dividend'])
             })
 
         return jsonify({'stocks': stocks_list})

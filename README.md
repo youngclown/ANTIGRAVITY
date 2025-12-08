@@ -8,11 +8,14 @@
 
 **주요 기능**:
 - 📊 Wave Theory 기반 파동 분석 (1파~5파 감지)
-- 📈 기술적 지표 분석 (MA, RSI, MACD, Bollinger Bands)
+- 📈 기술적 지표 분석 (MA, RSI, MACD, Bollinger Bands, MFI)
 - 💹 수급 분석 (강세/약세 감지)
 - 🎯 AI 기반 투자 등급 시스템 (S, A, B, C, D)
 - 🔥 RSI 눌림목 매수 전략 (Pullback Trading)
 - 🚀 변동성 돌파 전략 (Larry Williams Volatility Breakout)
+- 💥 볼린저 밴드 스퀴즈 전략 (Bollinger Squeeze)
+- 📊 MFI 다이버전스 전략 (MFI Divergence)
+- 💰 배당주 장기투자 분석 (Dividend Analysis)
 - 📱 실시간 대시보드 (다크 모드)
 - 📉 성과 추적 시스템
 
@@ -26,6 +29,7 @@
 ```
 ai_jusic/
 ├── analysis2.py                    # 핵심 분석 엔진 (Wave Theory + 매매 전략)
+├── dividend_analysis.py            # 배당주 분석 엔진
 ├── create_complete_daily_prices.py # 데이터 수집 스크립트
 ├── flask_app.py                    # Flask 웹 서버
 ├── track_performance.py            # 성과 추적 스크립트
@@ -37,7 +41,10 @@ ai_jusic/
 ├── wave_transition_analysis_results.csv        # (생성됨) 분석 결과
 ├── recommendation_history.csv                  # (생성됨) 추천 이력
 ├── rsi_pullback_opportunities.csv              # (생성됨) RSI 눌림목 종목
-└── volatility_breakout_opportunities.csv       # (생성됨) 변동성 돌파 종목
+├── volatility_breakout_opportunities.csv       # (생성됨) 변동성 돌파 종목
+├── bollinger_squeeze_opportunities.csv         # (생성됨) 볼린저 스퀴즈 종목
+├── mfi_divergence_opportunities.csv            # (생성됨) MFI 다이버전스 종목
+└── dividend_opportunities.csv                  # (생성됨) 배당주 종목
 ```
 
 ## 🔧 설치 및 실행
@@ -75,21 +82,40 @@ python create_complete_daily_prices.py
 
 ### 4. 분석 실행
 
+#### 기본 분석 (필수)
 ```bash
 python analysis2.py
 ```
 
 이 스크립트는:
 - Wave Theory 분석 수행
-- 기술적 지표 계산 (MA, RSI, MACD 등)
+- 기술적 지표 계산 (MA, RSI, MACD, Bollinger Bands, MFI 등)
 - 수급 분석 수행
 - 투자 점수 및 등급 부여
 - **RSI 눌림목 매수 전략** 분석
 - **변동성 돌파 전략** 분석
+- **볼린저 밴드 스퀴즈 전략** 분석
+- **MFI 다이버전스 전략** 분석
 - `wave_transition_analysis_results.csv` 생성
 - S, A 등급 종목을 `recommendation_history.csv`에 저장
 - RSI 눌림목 종목을 `rsi_pullback_opportunities.csv`에 저장
 - 변동성 돌파 종목을 `volatility_breakout_opportunities.csv`에 저장
+- 볼린저 스퀴즈 종목을 `bollinger_squeeze_opportunities.csv`에 저장
+- MFI 다이버전스 종목을 `mfi_divergence_opportunities.csv`에 저장
+
+#### 배당 분석 (선택 사항)
+```bash
+python dividend_analysis.py
+```
+
+이 스크립트는:
+- 배당수익률 분석
+- 배당성장률 계산 (10년 CAGR)
+- 배당 지속성 평가
+- 배당성향 분석
+- 장기투자 적합도 점수 계산
+- `dividend_opportunities.csv` 생성
+- 배당 등급 부여 (배당귀족 ~ 저배당주)
 
 ### 5. 대시보드 실행
 
@@ -113,17 +139,21 @@ python track_performance.py
 ## 📊 대시보드 기능
 
 ### 주요 화면
-1. **Market Indices**: KOSPI, KOSDAQ, NASDAQ, S&P 500 등 주요 지수
-2. **RSI 눌림목 매수 기회**: 상승 추세 눌림목 종목 표시 (접기/펼치기)
-3. **변동성 돌파 전략**: 래리 윌리엄스 돌파 종목 표시 (접기/펼치기)
-4. **Price Chart**: 개별 종목 캔들차트 (1D~5Y 범위 선택)
-5. **전체 종목 (점수순)**: S, A, B, C, D 등급별 전체 종목 목록
+1. **Market Indices**: KOSPI, KOSDAQ, NASDAQ, S&P 500, USD/KRW, Dollar Index 등 주요 지수
+2. **🎯 RSI 눌림목 매수 기회**: 상승 추세 눌림목 종목 표시 (접기/펼치기)
+3. **🚀 변동성 돌파 전략**: 래리 윌리엄스 돌파 종목 표시 (접기/펼치기)
+4. **💥 볼린저 밴드 스퀴즈**: 변동성 축소 후 폭발 직전 종목 표시 (접기/펼치기)
+5. **📊 MFI 다이버전스**: 추세 반전 신호 종목 표시 (접기/펼치기)
+6. **💰 장기 배당 투자**: 10년 관점 배당주 분석 (접기/펼치기)
+7. **Price Chart**: 개별 종목 캔들차트 + 거래량 (1D~All 범위 선택)
+8. **전체 종목 (점수순)**: S, A, B, C, D 등급별 전체 종목 목록
 
 ### 사용 방법
-- 추천 종목 클릭 시 해당 종목 차트 표시
-- "Run Analysis" 버튼으로 최신 분석 실행
+- 추천 종목 클릭 시 해당 종목 차트 자동 표시
+- "Run Analysis" 버튼으로 최신 분석 백그라운드 실행
 - 차트 범위 선택 (1D, 1W, 1M, 3M, 6M, 1Y, 5Y, All)
 - 전략 섹션 접기/펼치기로 화면 정리
+- 각 전략의 ? 아이콘에 마우스를 올리면 상세 설명 표시
 
 ## 🎯 투자 등급 시스템
 
@@ -230,6 +260,98 @@ python track_performance.py
 - 6-7점: 🟡 돌파 진행 중
 - 3-5점: 🟠 돌파 임박
 
+### 3. 볼린저 밴드 스퀴즈 전략 (Bollinger Squeeze)
+변동성 축소 구간에서 대세 돌파 직전을 포착하는 전략
+
+**핵심 개념**:
+- 볼린저 밴드 폭이 좁아지면 변동성 축소
+- 축소 후 큰 폭의 상승/하락 발생
+- 방향성 돌파 대기
+
+**매수 조건**:
+- ✅ 밴드폭이 하위 20% 이내 (극강 스퀴즈)
+- ✅ 상단 근접 (90% 이상)
+- ✅ MACD 양호
+- ✅ RSI 적정 범위 (50-70)
+
+**장점**:
+- 대세 상승/하락 직전 포착
+- 높은 수익률 기대
+
+**단점**:
+- 돌파 방향 예측 어려움
+- → **방향 확인 후 진입** 권장!
+
+**스퀴즈 강도 (0-10)**:
+- 8-10점: 🟢 극강 스퀴즈 (폭발 임박)
+- 6-7점: 🟡 강한 스퀴즈
+- 3-5점: 🟠 스퀴즈 진행 중
+
+### 4. MFI 다이버전스 전략 (MFI Divergence)
+가격과 자금흐름 지표의 괴리로 추세 반전을 포착하는 전략
+
+**핵심 개념**:
+- 가격 하락 + MFI 상승 = 상승 다이버전스
+- 자금 유입 감지로 추세 반전 예측
+- 과매도 구간에서 효과적
+
+**매수 신호**:
+- ✅ 가격 하락 중
+- ✅ MFI 상승 중 (자금 유입)
+- ✅ MFI 과매도 구간 (≤30)
+- ✅ MFI 반등 확인
+- ✅ RSI 저점 (≤40)
+
+**장점**:
+- 추세 반전 조기 포착
+- 자금 흐름 기반 (더 신뢰성 있음)
+
+**단점**:
+- 하락 추세 지속 가능성
+- → **다이버전스 강도 확인** 필수!
+
+**다이버전스 강도 (0-10)**:
+- 8-10점: 🟢 강력한 반전 신호
+- 6-7점: 🟡 반전 가능성
+- 3-5점: 🟠 관찰 필요
+
+### 5. 배당주 장기투자 전략 (Dividend Investment)
+10년 이상 장기 관점에서 안정적인 배당 수익을 추구하는 전략
+
+**핵심 지표**:
+- **배당수익률**: 현재 주가 대비 연간 배당금 비율
+- **배당성장률**: 과거 10년간 배당금 CAGR
+- **배당 지속성**: 연속 배당 지급 년수
+- **배당성향**: 순이익 중 배당 비율 (30-60% 건전)
+
+**투자 조건**:
+- ✅ 배당수익률 3% 이상
+- ✅ 배당성장률 5% 이상
+- ✅ 10년 이상 배당 지속
+- ✅ 배당성향 30-60% (지속 가능성)
+
+**배당 등급**:
+- 🏆 **배당귀족** (80-100점): 지속적 배당 증가
+- 💎 **우량배당주** (70-79점): 높은 배당수익률
+- 🌟 **안정배당주** (60-69점): 꾸준한 배당
+- 📈 **일반배당주** (50-59점): 일반 수준
+- 📉 **저배당주** (0-49점): 낮은 배당
+
+**장점**:
+- 안정적 현금흐름 확보
+- 배당 재투자로 복리 효과
+- 시장 변동성에 덜 민감
+
+**투자 전략**:
+- 10년 이상 장기 보유
+- 분기별 배당금으로 재투자
+- 배당귀족 위주 포트폴리오 구성
+
+**장기투자 적합도 (0-10)**:
+- 8-10점: ★★★★★★★★★★ 최상
+- 5-7점: ★★★★★ 양호
+- 0-4점: ★ 부적합
+
 ## 📈 기술적 지표
 
 ### 이동평균선 (Moving Averages)
@@ -254,10 +376,13 @@ python track_performance.py
 # 1. 데이터 업데이트 (5분)
 python create_complete_daily_prices.py
 
-# 2. 분석 실행 (2분)
+# 2. 기본 분석 실행 (2분)
 python analysis2.py
 
-# 3. 성과 추적 (1분)
+# 3. 배당 분석 실행 (선택, 주 1회 권장, 5분)
+python dividend_analysis.py
+
+# 4. 성과 추적 (1분)
 python track_performance.py
 ```
 
@@ -270,6 +395,11 @@ venv\Scripts\activate
 python create_complete_daily_prices.py
 python analysis2.py
 python track_performance.py
+
+# weekly_dividend.bat (주 1회 실행)
+cd C:\hobbie\dev\ai_jusic
+venv\Scripts\activate
+python dividend_analysis.py
 ```
 
 ## ⚠️ 주의사항
@@ -303,6 +433,9 @@ WAVE_PERIODS = {
 
 - [x] **RSI 눌림목 매수 전략** ✅ 구현 완료
 - [x] **변동성 돌파 전략 (래리 윌리엄스)** ✅ 구현 완료
+- [x] **볼린저 밴드 스퀴즈 전략** ✅ 구현 완료
+- [x] **MFI 다이버전스 전략** ✅ 구현 완료
+- [x] **배당주 장기투자 분석** ✅ 구현 완료
 - [ ] 실시간 데이터 업데이트
 - [ ] Telegram/Email 알림
 - [ ] 백테스팅 모듈
@@ -310,6 +443,7 @@ WAVE_PERIODS = {
 - [ ] 자동 매매 연동 (키움 API)
 - [ ] 뉴스 감성 분석
 - [ ] AI 기반 예측 모델
+- [ ] 듀얼 모멘텀 전략 (Dual Momentum)
 
 ## 🤝 기여
 

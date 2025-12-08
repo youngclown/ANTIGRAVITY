@@ -110,6 +110,120 @@
             </div>
         </section>
 
+        <!-- Bollinger Squeeze Opportunities -->
+        <section class="mb-6" id="bb-section">
+            <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="toggleBollingerSqueeze()">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-gray-300">💥 볼린저 밴드 스퀴즈</h2>
+                    <span class="text-xs text-gray-500" id="bb-count">0개</span>
+                    <div class="relative group">
+                        <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                        <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-80 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                            <div class="font-bold mb-2 text-white">볼린저 밴드 스퀴즈란?</div>
+                            <div class="space-y-1 text-gray-300">
+                                <div>✓ <span class="text-yellow-400">변동성 축소</span> 구간 (밴드폭 좁아짐)</div>
+                                <div>✓ <span class="text-green-400">대세 상승/하락</span> 직전 신호</div>
+                                <div>✓ <span class="text-blue-400">방향성 돌파</span> 대기</div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600">
+                                <div class="font-bold mb-1 text-white">스퀴즈 강도 (0-10)</div>
+                                <div class="text-gray-400">
+                                    <div>8-10: 🟢 극강 스퀴즈 (폭발 임박)</div>
+                                    <div>6-7: 🟡 강한 스퀴즈</div>
+                                    <div>3-5: 🟠 스퀴즈 진행 중</div>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600 text-gray-400 text-[10px]">
+                                ⚠️ 돌파 방향 확인 후 진입 권장
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <svg id="bb-toggle-icon" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+            <div id="bb-container" class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 hidden">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- MFI Divergence Opportunities -->
+        <section class="mb-6" id="mfi-section">
+            <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="toggleMfiDivergence()">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-gray-300">📊 MFI 다이버전스</h2>
+                    <span class="text-xs text-gray-500" id="mfi-count">0개</span>
+                    <div class="relative group">
+                        <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                        <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-80 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                            <div class="font-bold mb-2 text-white">MFI 다이버전스란?</div>
+                            <div class="space-y-1 text-gray-300">
+                                <div>✓ <span class="text-yellow-400">가격 하락</span> + <span class="text-green-400">MFI 상승</span></div>
+                                <div>✓ <span class="text-blue-400">추세 반전</span> 신호</div>
+                                <div>✓ <span class="text-purple-400">자금 유입</span> 감지</div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600">
+                                <div class="font-bold mb-1 text-white">다이버전스 강도 (0-10)</div>
+                                <div class="text-gray-400">
+                                    <div>8-10: 🟢 강력한 반전 신호</div>
+                                    <div>6-7: 🟡 반전 가능성</div>
+                                    <div>3-5: 🟠 관찰 필요</div>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600 text-gray-400 text-[10px]">
+                                ⚠️ 과매도 구간에서 효과적
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <svg id="mfi-toggle-icon" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+            <div id="mfi-container" class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 hidden">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- Dividend Stocks -->
+        <section class="mb-6" id="dividend-section">
+            <div class="flex items-center justify-between mb-2 cursor-pointer" onclick="toggleDividendStocks()">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-gray-300">💰 장기 배당 투자</h2>
+                    <span class="text-xs text-gray-500" id="dividend-count">0개</span>
+                    <div class="relative group">
+                        <span class="cursor-help text-xs text-gray-500 border border-gray-600 rounded-full w-4 h-4 inline-flex items-center justify-center">?</span>
+                        <div class="absolute left-0 top-6 hidden group-hover:block z-50 w-80 p-3 bg-[#2a2a2a] border border-[#444] rounded shadow-lg text-xs">
+                            <div class="font-bold mb-2 text-white">배당 투자란?</div>
+                            <div class="space-y-1 text-gray-300">
+                                <div>✓ <span class="text-green-400">안정적 현금흐름</span> 확보</div>
+                                <div>✓ <span class="text-blue-400">10년 장기투자</span> 관점</div>
+                                <div>✓ <span class="text-purple-400">배당 재투자</span> 복리 효과</div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600">
+                                <div class="font-bold mb-1 text-white">배당 등급</div>
+                                <div class="text-gray-400">
+                                    <div>배당귀족: 지속적 배당 증가</div>
+                                    <div>우량배당주: 높은 수익률</div>
+                                    <div>안정배당주: 꾸준한 배당</div>
+                                </div>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-gray-600 text-gray-400 text-[10px]">
+                                💡 배당성향 30-60%가 가장 건전
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <svg id="dividend-toggle-icon" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+            <div id="dividend-container" class="bg-[#1a1a1a] border border-[#2a2a2a] rounded p-4 hidden">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
         <div class="grid grid-cols-12 gap-6">
             <!-- Chart Section (Left) -->
             <div class="col-span-12 lg:col-span-8 flex flex-col gap-6">
@@ -211,6 +325,15 @@
 
                 // Load Volatility Breakout opportunities
                 loadVolatilityBreakout();
+
+                // Load Bollinger Squeeze opportunities
+                loadBollingerSqueeze();
+
+                // Load MFI Divergence opportunities
+                loadMfiDivergence();
+
+                // Load Dividend Stocks
+                loadDividendStocks();
             } catch (e) {
                 console.error("Error:", e);
             }
@@ -358,6 +481,235 @@
                                 </div>
                                 <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
                                     ${stock.reason}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        async function loadBollingerSqueeze() {
+            try {
+                const response = await fetch('/api/bollinger-squeeze');
+                const data = await response.json();
+
+                if (data.stocks) {
+                    renderBollingerSqueeze(data.stocks);
+                }
+            } catch (e) {
+                console.error("Error loading Bollinger Squeeze:", e);
+            }
+        }
+
+        function toggleBollingerSqueeze() {
+            const container = document.getElementById('bb-container');
+            const icon = document.getElementById('bb-toggle-icon');
+
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                container.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function renderBollingerSqueeze(stocks) {
+            const container = document.getElementById('bb-container');
+            const countElement = document.getElementById('bb-count');
+
+            countElement.innerText = stocks && stocks.length > 0 ? `${stocks.length}개` : '0개';
+
+            if (!stocks || stocks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">현재 볼린저 밴드 스퀴즈 조건을 만족하는 종목이 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${stocks.map(stock => {
+                        const strengthBar = '█'.repeat(stock.strength);
+                        const strengthColor = stock.strength >= 7 ? 'text-green-400' : stock.strength >= 5 ? 'text-yellow-400' : 'text-orange-400';
+                        const gradeColor = stock.grade === 'S' || stock.grade === 'A' ? 'bg-blue-900 text-blue-200' :
+                                           stock.grade === 'B' ? 'bg-green-900 text-green-200' :
+                                           stock.grade === 'C' ? 'bg-yellow-900 text-yellow-200' :
+                                           'bg-red-900 text-red-200';
+                        return `
+                            <div class="bg-[#252525] border border-[#333] rounded p-3 hover:bg-[#2a2a2a] transition-colors cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                                <div class="flex items-start justify-between mb-2">
+                                    <div>
+                                        <div class="font-bold text-white">${stock.name}</div>
+                                        <div class="text-xs text-gray-500">${stock.ticker}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.grade}</span>
+                                </div>
+                                <div class="text-lg font-bold text-white mb-1">${stock.price.toLocaleString()}원</div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>RSI: ${stock.rsi.toFixed(0)}</span> |
+                                    <span>MFI: ${stock.mfi.toFixed(0)}</span>
+                                </div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs text-gray-400">스퀴즈 강도:</span>
+                                    <span class="${strengthColor} text-xs font-mono">${strengthBar} ${stock.strength}/10</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
+                                    ${stock.reason}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        async function loadMfiDivergence() {
+            try {
+                const response = await fetch('/api/mfi-divergence');
+                const data = await response.json();
+
+                if (data.stocks) {
+                    renderMfiDivergence(data.stocks);
+                }
+            } catch (e) {
+                console.error("Error loading MFI Divergence:", e);
+            }
+        }
+
+        function toggleMfiDivergence() {
+            const container = document.getElementById('mfi-container');
+            const icon = document.getElementById('mfi-toggle-icon');
+
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                container.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function renderMfiDivergence(stocks) {
+            const container = document.getElementById('mfi-container');
+            const countElement = document.getElementById('mfi-count');
+
+            countElement.innerText = stocks && stocks.length > 0 ? `${stocks.length}개` : '0개';
+
+            if (!stocks || stocks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">현재 MFI 다이버전스 조건을 만족하는 종목이 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${stocks.map(stock => {
+                        const strengthBar = '█'.repeat(stock.strength);
+                        const strengthColor = stock.strength >= 7 ? 'text-green-400' : stock.strength >= 5 ? 'text-yellow-400' : 'text-orange-400';
+                        const gradeColor = stock.grade === 'S' || stock.grade === 'A' ? 'bg-blue-900 text-blue-200' :
+                                           stock.grade === 'B' ? 'bg-green-900 text-green-200' :
+                                           stock.grade === 'C' ? 'bg-yellow-900 text-yellow-200' :
+                                           'bg-red-900 text-red-200';
+                        return `
+                            <div class="bg-[#252525] border border-[#333] rounded p-3 hover:bg-[#2a2a2a] transition-colors cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                                <div class="flex items-start justify-between mb-2">
+                                    <div>
+                                        <div class="font-bold text-white">${stock.name}</div>
+                                        <div class="text-xs text-gray-500">${stock.ticker}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.grade}</span>
+                                </div>
+                                <div class="text-lg font-bold text-white mb-1">${stock.price.toLocaleString()}원</div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>RSI: ${stock.rsi.toFixed(0)}</span> |
+                                    <span>MFI: ${stock.mfi.toFixed(0)}</span>
+                                </div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs text-gray-400">다이버전스 강도:</span>
+                                    <span class="${strengthColor} text-xs font-mono">${strengthBar} ${stock.strength}/10</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
+                                    ${stock.reason}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        async function loadDividendStocks() {
+            try {
+                const response = await fetch('/api/dividend-stocks');
+                const data = await response.json();
+
+                if (data.stocks) {
+                    renderDividendStocks(data.stocks);
+                }
+            } catch (e) {
+                console.error("Error loading Dividend Stocks:", e);
+            }
+        }
+
+        function toggleDividendStocks() {
+            const container = document.getElementById('dividend-container');
+            const icon = document.getElementById('dividend-toggle-icon');
+
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                container.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function renderDividendStocks(stocks) {
+            const container = document.getElementById('dividend-container');
+            const countElement = document.getElementById('dividend-count');
+
+            countElement.innerText = stocks && stocks.length > 0 ? `${stocks.length}개` : '0개';
+
+            if (!stocks || stocks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-sm">배당 데이터가 없습니다. dividend_analysis.py를 실행해주세요.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${stocks.map(stock => {
+                        const strengthBar = '★'.repeat(Math.min(stock.long_term_strength, 10));
+                        const strengthColor = stock.long_term_strength >= 8 ? 'text-green-400' : stock.long_term_strength >= 5 ? 'text-yellow-400' : 'text-orange-400';
+                        const gradeColor = stock.dividend_grade === '배당귀족' ? 'bg-purple-900 text-purple-200' :
+                                           stock.dividend_grade === '우량배당주' ? 'bg-blue-900 text-blue-200' :
+                                           stock.dividend_grade === '안정배당주' ? 'bg-green-900 text-green-200' :
+                                           'bg-gray-700 text-gray-200';
+                        return `
+                            <div class="bg-[#252525] border border-[#333] rounded p-3 hover:bg-[#2a2a2a] transition-colors cursor-pointer" onclick="updateSummaryChart('${stock.ticker}')">
+                                <div class="flex items-start justify-between mb-2">
+                                    <div>
+                                        <div class="font-bold text-white">${stock.name}</div>
+                                        <div class="text-xs text-gray-500">${stock.ticker}</div>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded ${gradeColor} text-xs">${stock.dividend_grade}</span>
+                                </div>
+                                <div class="text-lg font-bold text-white mb-1">${stock.price.toLocaleString()}원</div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>연간배당: ${stock.annual_dividend.toLocaleString()}원</span>
+                                </div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>배당수익률: ${stock.dividend_yield.toFixed(2)}%</span> |
+                                    <span>성장률: ${stock.dividend_growth_rate.toFixed(1)}%</span>
+                                </div>
+                                <div class="text-xs text-gray-400 mb-2">
+                                    <span>배당성향: ${stock.payout_ratio.toFixed(1)}%</span> |
+                                    <span>${stock.years_with_dividends}년 지속</span>
+                                </div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs text-gray-400">장기투자 적합도:</span>
+                                    <span class="${strengthColor} text-xs">${strengthBar} ${stock.long_term_strength}/10</span>
+                                </div>
+                                <div class="text-xs text-gray-500 mt-2 p-2 bg-[#1a1a1a] rounded">
+                                    ${stock.long_term_reason}
                                 </div>
                             </div>
                         `;

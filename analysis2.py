@@ -77,9 +77,32 @@ def calculate_technical_indicators(df_ticker):
     df['bb_upper'] = df['bb_middle'] + (bb_std * 2)
     df['bb_lower'] = df['bb_middle'] - (bb_std * 2)
 
+    # Bollinger Band Width (for Squeeze strategy)
+    df['bb_bandwidth'] = (df['bb_upper'] - df['bb_lower']) / df['bb_middle']
+
     # Volume indicators
     df['volume_ma20'] = df['volume'].rolling(window=20).mean()
     df['volume_ratio'] = df['volume'] / df['volume_ma20']
+
+    # Money Flow Index (MFI)
+    typical_price = (df['high'] + df['low'] + df['close']) / 3
+    money_flow = typical_price * df['volume']
+
+    # Positive and negative money flow
+    positive_flow = pd.Series(0.0, index=df.index)
+    negative_flow = pd.Series(0.0, index=df.index)
+
+    for i in range(1, len(df)):
+        if typical_price.iloc[i] > typical_price.iloc[i-1]:
+            positive_flow.iloc[i] = money_flow.iloc[i]
+        elif typical_price.iloc[i] < typical_price.iloc[i-1]:
+            negative_flow.iloc[i] = money_flow.iloc[i]
+
+    positive_mf = positive_flow.rolling(window=14).sum()
+    negative_mf = negative_flow.rolling(window=14).sum()
+
+    mfi_ratio = positive_mf / negative_mf
+    df['mfi'] = 100 - (100 / (1 + mfi_ratio))
 
     return df
 
@@ -516,6 +539,409 @@ def detect_volatility_breakout(df_ticker):
     return is_opportunity, strength, reason, round(breakout_target, 2)
 
 
+def detect_bollinger_squeeze(df_ticker):
+    """
+    볼린저 밴드 스퀴즈 전략 (Bollinger Band Squeeze)
+
+    핵심 원리: 변동성이 극도로 축소된(에너지가 응축된) 상태를 포착하여
+    폭발 직전의 타이밍을 노림
+
+    논리: 주가는 '수렴(횡보) → 확산(추세)'를 반복.
+    밴드 폭이 역사적 저점 수준으로 좁아졌을 때(Squeeze),
+    밴드 상단을 돌파하면 강력한 추세가 시작될 확률이 높음.
+
+    매수 조건:
+    1. Bandwidth 확인: 최근 120일(6개월) 내 최저 수준(하위 10% 등)
+    2. 돌파 확인: 종가가 상단 밴드를 상향 돌파
+    3. 거래량 확인: 돌파 시 거래량이 20일 평균 거래량의 200% 이상 폭증
+
+    Returns:
+    - is_squeeze: 스퀴즈 발생 여부
+    - strength: 기회 강도 (0-10)
+    - reason: 판단 근거
+    """
+    df = df_ticker.copy().sort_values('date')
+
+    if len(df) < 120:
+        return False, 0, 'Insufficient data'
+
+    latest = df.iloc[-1]
+    recent_120d = df.tail(120)
+
+    # ========== 1. Bandwidth 확인 (최근 120일 내 최저 수준) ==========
+    current_bandwidth = latest['bb_bandwidth']
+
+    if pd.isna(current_bandwidth):
+        return False, 0, 'Bandwidth not available'
+
+    # 120일 내 Bandwidth의 하위 퍼센타일 계산
+    bandwidth_quantile = (recent_120d['bb_bandwidth'] < current_bandwidth).sum() / len(recent_120d)
+
+    # 하위 10% 이내면 스퀴즈 상태
+    is_squeeze = bandwidth_quantile <= 0.15  # 하위 15% 이내
+
+    if not is_squeeze:
+        return False, 0, f'변동성부족(하위{bandwidth_quantile*100:.0f}%)'
+
+    # ========== 2. 돌파 확인 (상단 밴드 돌파) ==========
+    current_price = latest['close']
+    bb_upper = latest['bb_upper']
+    bb_middle = latest['bb_middle']
+    bb_lower = latest['bb_lower']
+
+    # 상단 밴드 돌파 여부
+    breakout_upper = current_price > bb_upper
+
+    # 상단 밴드 근접 여부 (95% 이상)
+    near_upper = current_price >= bb_upper * 0.95
+
+    # 하단 밴드는 제외 (상승만 노림)
+    near_lower = current_price <= bb_lower * 1.05
+
+    if near_lower:
+        return False, 0, '하단밴드근처-제외'
+
+    if not breakout_upper and not near_upper:
+        return False, 0, '상단밴드미달'
+
+    # ========== 3. 거래량 확인 ==========
+    volume_ratio = latest['volume_ratio'] if 'volume_ratio' in latest else 1.0
+    strong_volume = volume_ratio >= 2.0  # 200% 이상
+    good_volume = volume_ratio >= 1.5    # 150% 이상
+
+    # ========== 4. 추세 확인 (추가 필터) ==========
+    rsi = latest['rsi'] if 'rsi' in latest and not pd.isna(latest['rsi']) else 50
+    macd_bullish = latest['macd'] > latest['macd_signal'] if 'macd' in latest else True
+
+    # 과열 체크 (RSI 80 이상이면 제외)
+    if rsi >= 80:
+        return False, 0, f'과열(RSI{rsi:.0f})'
+
+    # ========== 5. 강도 계산 (0-10) ==========
+    strength = 0
+    reasons = []
+
+    # 스퀴즈 강도 (최대 3점)
+    if bandwidth_quantile <= 0.05:  # 하위 5%
+        strength += 3
+        reasons.append(f'극강스퀴즈(하위{bandwidth_quantile*100:.0f}%)')
+    elif bandwidth_quantile <= 0.10:  # 하위 10%
+        strength += 2
+        reasons.append(f'강한스퀴즈(하위{bandwidth_quantile*100:.0f}%)')
+    elif bandwidth_quantile <= 0.15:  # 하위 15%
+        strength += 1
+        reasons.append(f'스퀴즈(하위{bandwidth_quantile*100:.0f}%)')
+
+    # 돌파 확인 (최대 3점)
+    if breakout_upper:
+        breakout_pct = ((current_price - bb_upper) / bb_upper) * 100
+        strength += 3
+        reasons.append(f'상단돌파({breakout_pct:+.1f}%)')
+    elif near_upper:
+        proximity = (current_price / bb_upper) * 100
+        strength += 2
+        reasons.append(f'상단근접({proximity:.1f}%)')
+
+    # 거래량 (최대 2점)
+    if strong_volume:
+        strength += 2
+        reasons.append(f'거래량폭증({volume_ratio:.1f}x)')
+    elif good_volume:
+        strength += 1
+        reasons.append(f'거래량증가({volume_ratio:.1f}x)')
+
+    # MACD (1점)
+    if macd_bullish:
+        strength += 1
+        reasons.append('MACD양호')
+
+    # RSI (1점)
+    if 40 < rsi < 70:
+        strength += 1
+        reasons.append(f'RSI적정({rsi:.0f})')
+
+    reason = ', '.join(reasons) if reasons else 'No squeeze'
+
+    # 최소 강도 4 이상만 기회로 판단
+    is_opportunity = strength >= 4
+
+    return is_opportunity, strength, reason
+
+
+def detect_dual_momentum(df_ticker, df_all):
+    """
+    듀얼 모멘텀 전략 (Dual Momentum - Relative Strength)
+
+    핵심 원리: 시장을 이기는 주도주만 선택
+    한국 시장은 섹터별 순환매가 강함. 단순히 "오르는 주식"이 아니라
+    "시장(지수)보다 더 강하게 오르는 주식"을 찾는 것이 핵심.
+
+    논리: 절대 모멘텀(주가가 상승세인가?) +
+         상대 모멘텀(코스피 지수 대비 강한가?)을 결합
+
+    매수 조건:
+    1. 절대 모멘텀: 현재 주가 > 60일 이동평균선 (기본 상승 추세)
+    2. 상대 강도(RS): 3개월/6개월 동안 해당 종목의 수익률이
+       KOSPI/KOSDAQ 지수 수익률보다 높음
+
+    Returns:
+    - is_strong: 상대 강도가 강한지
+    - strength: 강도 (0-10)
+    - reason: 판단 근거
+    - rs_3m: 3개월 상대 강도
+    - rs_6m: 6개월 상대 강도
+    """
+    df = df_ticker.copy().sort_values('date')
+
+    if len(df) < 126:  # 6개월 데이터 필요
+        return False, 0, 'Insufficient data', 0, 0
+
+    ticker = df.iloc[0]['ticker']
+    latest = df.iloc[-1]
+
+    # ========== 1. 절대 모멘텀 확인 ==========
+    current_price = latest['close']
+    ma60 = latest['ma60']
+
+    if pd.isna(ma60):
+        return False, 0, 'MA60 not available', 0, 0
+
+    # 상승 추세 확인
+    uptrend = current_price > ma60
+
+    if not uptrend:
+        return False, 0, '하락추세', 0, 0
+
+    # ========== 2. 지수 데이터 확인 ==========
+    # 종목이 KOSPI인지 KOSDAQ인지 확인 (ticker 끝이 .KS면 KOSPI, .KQ면 KOSDAQ)
+    # 현재 데이터에는 ticker가 숫자만 있으므로, 일단 KOSPI로 가정
+    index_ticker = '^KS11'  # KOSPI
+
+    df_index = df_all[df_all['ticker'] == index_ticker].copy()
+
+    if df_index.empty:
+        # KOSDAQ 시도
+        index_ticker = '^KQ11'
+        df_index = df_all[df_all['ticker'] == index_ticker].copy()
+
+        if df_index.empty:
+            return False, 0, 'Index data not available', 0, 0
+
+    df_index = df_index.sort_values('date')
+
+    # ========== 3. 상대 강도(RS) 계산 ==========
+    # 3개월 상대 강도
+    try:
+        stock_price_3m_ago = df.iloc[-63]['close']  # 약 3개월 전
+        stock_return_3m = ((current_price - stock_price_3m_ago) / stock_price_3m_ago) * 100
+
+        # 지수의 3개월 전 날짜 찾기
+        date_3m_ago = df.iloc[-63]['date']
+        index_3m_ago = df_index[df_index['date'] <= date_3m_ago].iloc[-1]['close'] if len(df_index[df_index['date'] <= date_3m_ago]) > 0 else None
+        index_current = df_index[df_index['date'] <= latest['date']].iloc[-1]['close'] if len(df_index[df_index['date'] <= latest['date']]) > 0 else None
+
+        if index_3m_ago and index_current:
+            index_return_3m = ((index_current - index_3m_ago) / index_3m_ago) * 100
+            rs_3m = stock_return_3m - index_return_3m
+        else:
+            rs_3m = 0
+    except:
+        rs_3m = 0
+
+    # 6개월 상대 강도
+    try:
+        stock_price_6m_ago = df.iloc[-126]['close']  # 약 6개월 전
+        stock_return_6m = ((current_price - stock_price_6m_ago) / stock_price_6m_ago) * 100
+
+        # 지수의 6개월 전 날짜 찾기
+        date_6m_ago = df.iloc[-126]['date']
+        index_6m_ago = df_index[df_index['date'] <= date_6m_ago].iloc[-1]['close'] if len(df_index[df_index['date'] <= date_6m_ago]) > 0 else None
+
+        if index_6m_ago and index_current:
+            index_return_6m = ((index_current - index_6m_ago) / index_6m_ago) * 100
+            rs_6m = stock_return_6m - index_return_6m
+        else:
+            rs_6m = 0
+    except:
+        rs_6m = 0
+
+    # ========== 4. 강도 계산 (0-10) ==========
+    strength = 0
+    reasons = []
+
+    # 절대 모멘텀 (1점)
+    if uptrend:
+        strength += 1
+        reasons.append('상승추세')
+
+    # 3개월 상대 강도 (최대 4점)
+    if rs_3m > 15:
+        strength += 4
+        reasons.append(f'강한RS3M({rs_3m:+.1f}%)')
+    elif rs_3m > 10:
+        strength += 3
+        reasons.append(f'RS3M우수({rs_3m:+.1f}%)')
+    elif rs_3m > 5:
+        strength += 2
+        reasons.append(f'RS3M양호({rs_3m:+.1f}%)')
+    elif rs_3m > 0:
+        strength += 1
+        reasons.append(f'RS3M양수({rs_3m:+.1f}%)')
+    else:
+        reasons.append(f'RS3M음수({rs_3m:+.1f}%)')
+
+    # 6개월 상대 강도 (최대 4점)
+    if rs_6m > 20:
+        strength += 4
+        reasons.append(f'강한RS6M({rs_6m:+.1f}%)')
+    elif rs_6m > 15:
+        strength += 3
+        reasons.append(f'RS6M우수({rs_6m:+.1f}%)')
+    elif rs_6m > 10:
+        strength += 2
+        reasons.append(f'RS6M양호({rs_6m:+.1f}%)')
+    elif rs_6m > 5:
+        strength += 1
+        reasons.append(f'RS6M양수({rs_6m:+.1f}%)')
+    else:
+        reasons.append(f'RS6M음수({rs_6m:+.1f}%)')
+
+    # RSI (1점)
+    rsi = latest['rsi'] if 'rsi' in latest and not pd.isna(latest['rsi']) else 50
+    if 40 < rsi < 75:
+        strength += 1
+        reasons.append(f'RSI적정({rsi:.0f})')
+
+    reason = ', '.join(reasons) if reasons else 'No momentum'
+
+    # 최소 강도 5 이상 & 3개월/6개월 모두 양수여야 기회로 판단
+    is_opportunity = strength >= 5 and rs_3m > 0 and rs_6m > 0
+
+    return is_opportunity, strength, reason, round(rs_3m, 2), round(rs_6m, 2)
+
+
+def detect_mfi_divergence(df_ticker):
+    """
+    MFI 다이버전스 전략 (Money Flow Index Divergence)
+
+    핵심 원리: RSI의 업그레이드 - 거래량은 거짓말을 하지 않는다
+    RSI는 가격만 보지만, MFI는 거래량(Volume)을 함께 봄.
+    한국 시장은 '세력'의 매집 흔적이 거래량에 나타나는 경우가 많아
+    RSI보다 신뢰도가 높을 수 있음.
+
+    논리: 주가는 떨어지는데 MFI(자금 흐름)는 올라간다면?
+         "누군가 저점에서 물량을 모으고 있다(매집)"는 강력한 신호
+
+    매수 조건 (상승 다이버전스):
+    1. 가격: 최근 20일간 주가 저점은 낮아짐 (하락 추세)
+    2. 지표: 같은 기간 MFI(14) 지표의 저점은 높아짐
+    3. 추가 필터: MFI가 20(과매도) 부근에서 반등 시 신뢰도 급상승
+
+    Returns:
+    - is_divergence: 다이버전스 발생 여부
+    - strength: 강도 (0-10)
+    - reason: 판단 근거
+    """
+    df = df_ticker.copy().sort_values('date')
+
+    if len(df) < 40:
+        return False, 0, 'Insufficient data'
+
+    latest = df.iloc[-1]
+    recent_20d = df.tail(20)
+
+    # ========== 1. MFI 확인 ==========
+    if 'mfi' not in latest or pd.isna(latest['mfi']):
+        return False, 0, 'MFI not available'
+
+    current_mfi = latest['mfi']
+
+    # ========== 2. 가격 저점 찾기 (최근 20일) ==========
+    # 로컬 미니마 찾기: 이전/다음 값보다 모두 낮은 지점
+    price_lows = []
+    for i in range(1, len(recent_20d) - 1):
+        if (recent_20d.iloc[i]['close'] < recent_20d.iloc[i-1]['close'] and
+            recent_20d.iloc[i]['close'] < recent_20d.iloc[i+1]['close']):
+            price_lows.append({
+                'index': i,
+                'price': recent_20d.iloc[i]['close'],
+                'mfi': recent_20d.iloc[i]['mfi']
+            })
+
+    # 최소 2개의 저점이 필요
+    if len(price_lows) < 2:
+        return False, 0, '저점부족(2개미만)'
+
+    # ========== 3. 다이버전스 확인 ==========
+    # 첫 번째 저점과 마지막 저점 비교
+    first_low = price_lows[0]
+    last_low = price_lows[-1]
+
+    # 상승 다이버전스: 가격은 하락, MFI는 상승
+    price_declining = last_low['price'] < first_low['price']
+    mfi_rising = last_low['mfi'] > first_low['mfi']
+
+    is_bullish_divergence = price_declining and mfi_rising
+
+    if not is_bullish_divergence:
+        return False, 0, '다이버전스없음'
+
+    # ========== 4. MFI 과매도 확인 (신뢰도 향상) ==========
+    mfi_oversold = current_mfi <= 30
+    mfi_near_oversold = current_mfi <= 40
+
+    # ========== 5. 추세 반전 신호 확인 ==========
+    # 최근 MFI가 상승 중인지
+    mfi_5d_ago = df.iloc[-5]['mfi'] if len(df) >= 5 else current_mfi
+    mfi_rebounding = current_mfi > mfi_5d_ago
+
+    # ========== 6. 강도 계산 (0-10) ==========
+    strength = 0
+    reasons = []
+
+    # 다이버전스 확인 (기본 3점)
+    price_drop_pct = ((last_low['price'] - first_low['price']) / first_low['price']) * 100
+    mfi_rise_pct = last_low['mfi'] - first_low['mfi']
+
+    strength += 3
+    reasons.append(f'상승다이버전스(가격{price_drop_pct:.1f}%,MFI+{mfi_rise_pct:.1f})')
+
+    # MFI 과매도 (최대 3점)
+    if mfi_oversold:
+        strength += 3
+        reasons.append(f'MFI과매도({current_mfi:.0f})')
+    elif mfi_near_oversold:
+        strength += 2
+        reasons.append(f'MFI저점근처({current_mfi:.0f})')
+    else:
+        strength += 1
+        reasons.append(f'MFI({current_mfi:.0f})')
+
+    # MFI 반등 확인 (2점)
+    if mfi_rebounding:
+        strength += 2
+        reasons.append('MFI반등중')
+
+    # RSI 확인 (1점)
+    rsi = latest['rsi'] if 'rsi' in latest and not pd.isna(latest['rsi']) else 50
+    if rsi < 50:
+        strength += 1
+        reasons.append(f'RSI저점({rsi:.0f})')
+
+    # 거래량 확인 (1점)
+    volume_ratio = latest['volume_ratio'] if 'volume_ratio' in latest else 1.0
+    if volume_ratio > 1.0:
+        strength += 1
+        reasons.append(f'거래량증가({volume_ratio:.1f}x)')
+
+    reason = ', '.join(reasons) if reasons else 'No divergence'
+
+    # 최소 강도 5 이상만 기회로 판단
+    is_opportunity = strength >= 5
+
+    return is_opportunity, strength, reason
+
+
 def calculate_investment_score(wave_score, sd_score, rsi, macd_bullish, price_trend):
     """
     Calculate final investment score (0-100)
@@ -609,6 +1035,15 @@ def analyze_stock(ticker, df_all):
     # 변동성 돌파 전략 체크
     volatility_breakout, vb_strength, vb_reason, vb_target = detect_volatility_breakout(df_ticker)
 
+    # 볼린저 밴드 스퀴즈 전략 체크
+    bb_squeeze, bb_squeeze_strength, bb_squeeze_reason = detect_bollinger_squeeze(df_ticker)
+
+    # 듀얼 모멘텀 전략 체크
+    dual_momentum, dm_strength, dm_reason, dm_rs_3m, dm_rs_6m = detect_dual_momentum(df_ticker, df_all)
+
+    # MFI 다이버전스 전략 체크
+    mfi_divergence, mfi_div_strength, mfi_div_reason = detect_mfi_divergence(df_ticker)
+
     # Calculate price trends
     df_sorted = df_ticker.sort_values('date')
     if len(df_sorted) >= 20:
@@ -640,6 +1075,7 @@ def analyze_stock(ticker, df_all):
         'supply_demand_stage': sd_stage,
         'supply_demand_score': sd_score,
         'rsi': round(latest['rsi'], 2),
+        'mfi': round(latest['mfi'], 2) if 'mfi' in latest and not pd.isna(latest['mfi']) else 0,
         'macd_bullish': macd_bullish,
         'price_change_20d': round(price_change_20d, 4),
         'volume_ratio': round(latest['volume_ratio'], 2),
@@ -654,6 +1090,17 @@ def analyze_stock(ticker, df_all):
         'vb_strength': vb_strength,
         'vb_reason': vb_reason,
         'vb_target': vb_target,
+        'bb_squeeze': bb_squeeze,
+        'bb_squeeze_strength': bb_squeeze_strength,
+        'bb_squeeze_reason': bb_squeeze_reason,
+        'dual_momentum': dual_momentum,
+        'dm_strength': dm_strength,
+        'dm_reason': dm_reason,
+        'dm_rs_3m': dm_rs_3m,
+        'dm_rs_6m': dm_rs_6m,
+        'mfi_divergence': mfi_divergence,
+        'mfi_div_strength': mfi_div_strength,
+        'mfi_div_reason': mfi_div_reason,
         'analysis_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     }
 
@@ -694,8 +1141,10 @@ def main():
         print("Failed to load data. Please run create_complete_daily_prices.py first.")
         return
 
-    # Get unique tickers
+    # Get unique tickers (exclude indices)
     tickers = df['ticker'].unique()
+    # Filter out index tickers
+    tickers = [t for t in tickers if t not in ['^KS11', '^KQ11']]
     print(f"\nAnalyzing {len(tickers)} stocks...")
 
     # Analyze each stock
@@ -790,6 +1239,84 @@ def main():
     else:
         print("  No volatility breakout opportunities found.")
         print("  (Conditions: Price > Open + (PrevRange*0.5) + Clear trend)")
+
+    # 볼린저 밴드 스퀴즈 기회 종목
+    print(f"\n[Bollinger Band Squeeze Opportunities]")
+    print("-" * 80)
+    bb_squeeze_stocks = results_df[results_df['bb_squeeze'] == True].copy()
+
+    if not bb_squeeze_stocks.empty:
+        # 강도 순으로 정렬
+        bb_squeeze_stocks = bb_squeeze_stocks.sort_values('bb_squeeze_strength', ascending=False)
+        print(f"Found {len(bb_squeeze_stocks)} stocks with Bollinger Band Squeeze opportunities:\n")
+
+        for _, row in bb_squeeze_stocks.iterrows():
+            strength_bar = '#' * int(row['bb_squeeze_strength'])
+            print(f"  {row['ticker']} | {row['name'][:12]:12s} | "
+                  f"Strength {row['bb_squeeze_strength']:2.0f}/10 {strength_bar:10s} | "
+                  f"Price {row['current_price']:,.0f}won")
+            print(f"         -> {row['bb_squeeze_reason']}")
+            print()
+
+        # 볼린저 스퀴즈 종목을 별도 파일로 저장
+        bb_file = 'bollinger_squeeze_opportunities.csv'
+        bb_squeeze_stocks.to_csv(bb_file, index=False, encoding='utf-8-sig')
+        print(f"[OK] Bollinger Squeeze stocks saved: {len(bb_squeeze_stocks)} stocks -> {bb_file}")
+    else:
+        print("  No Bollinger Band Squeeze opportunities found.")
+        print("  (Conditions: Bandwidth < 15% quantile + Upper band breakout + Volume surge)")
+
+    # 듀얼 모멘텀 기회 종목
+    print(f"\n[Dual Momentum (Relative Strength) Opportunities]")
+    print("-" * 80)
+    dm_stocks = results_df[results_df['dual_momentum'] == True].copy()
+
+    if not dm_stocks.empty:
+        # 강도 순으로 정렬
+        dm_stocks = dm_stocks.sort_values('dm_strength', ascending=False)
+        print(f"Found {len(dm_stocks)} stocks with Dual Momentum opportunities:\n")
+
+        for _, row in dm_stocks.iterrows():
+            strength_bar = '#' * int(row['dm_strength'])
+            print(f"  {row['ticker']} | {row['name'][:12]:12s} | "
+                  f"Strength {row['dm_strength']:2.0f}/10 {strength_bar:10s} | "
+                  f"Price {row['current_price']:,.0f}won")
+            print(f"         -> RS 3M: {row['dm_rs_3m']:+.1f}% | RS 6M: {row['dm_rs_6m']:+.1f}% | {row['dm_reason']}")
+            print()
+
+        # 듀얼 모멘텀 종목을 별도 파일로 저장
+        dm_file = 'dual_momentum_opportunities.csv'
+        dm_stocks.to_csv(dm_file, index=False, encoding='utf-8-sig')
+        print(f"[OK] Dual Momentum stocks saved: {len(dm_stocks)} stocks -> {dm_file}")
+    else:
+        print("  No Dual Momentum opportunities found.")
+        print("  (Conditions: Price > MA60 + RS 3M/6M > 0 + Outperform index)")
+
+    # MFI 다이버전스 기회 종목
+    print(f"\n[MFI Divergence Opportunities]")
+    print("-" * 80)
+    mfi_div_stocks = results_df[results_df['mfi_divergence'] == True].copy()
+
+    if not mfi_div_stocks.empty:
+        # 강도 순으로 정렬
+        mfi_div_stocks = mfi_div_stocks.sort_values('mfi_div_strength', ascending=False)
+        print(f"Found {len(mfi_div_stocks)} stocks with MFI Divergence opportunities:\n")
+
+        for _, row in mfi_div_stocks.iterrows():
+            strength_bar = '#' * int(row['mfi_div_strength'])
+            print(f"  {row['ticker']} | {row['name'][:12]:12s} | "
+                  f"Strength {row['mfi_div_strength']:2.0f}/10 {strength_bar:10s} | "
+                  f"Price {row['current_price']:,.0f}won | MFI {row['mfi']:.0f}")
+            print(f"         -> {row['mfi_div_reason']}")
+            print()
+
+        # MFI 다이버전스 종목을 별도 파일로 저장
+        mfi_file = 'mfi_divergence_opportunities.csv'
+        mfi_div_stocks.to_csv(mfi_file, index=False, encoding='utf-8-sig')
+        print(f"[OK] MFI Divergence stocks saved: {len(mfi_div_stocks)} stocks -> {mfi_file}")
+    else:
+        print("  No MFI Divergence opportunities found.")
+        print("  (Conditions: Price declining + MFI rising + MFI oversold)")
 
     print("\n" + "=" * 60)
     print("Next step: Start the dashboard with 'python flask_app.py'")

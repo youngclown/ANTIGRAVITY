@@ -106,6 +106,52 @@ def create_ticker_mapping(tickers):
     return df_map
 
 
+def fetch_index_data(lookback_days=LOOKBACK_DAYS):
+    """
+    Fetch KOSPI and KOSDAQ index data for Dual Momentum strategy
+    """
+    print(f"\nFetching index data ({lookback_days} days)...")
+
+    index_data = []
+    end_date = datetime.now()
+    start_date = end_date - timedelta(days=lookback_days)
+
+    indices = {
+        '^KS11': 'KOSPI',
+        '^KQ11': 'KOSDAQ'
+    }
+
+    for index_ticker, index_name in indices.items():
+        try:
+            print(f"  Downloading {index_name}...")
+            index = yf.Ticker(index_ticker)
+            hist = index.history(start=start_date, end=end_date)
+
+            if not hist.empty:
+                hist = hist.reset_index()
+                hist['ticker'] = index_ticker
+                hist['name'] = index_name
+
+                hist = hist.rename(columns={
+                    'Date': 'date',
+                    'Open': 'open',
+                    'High': 'high',
+                    'Low': 'low',
+                    'Close': 'close',
+                    'Volume': 'volume'
+                })
+
+                hist = hist[['date', 'ticker', 'name', 'open', 'high', 'low', 'close', 'volume']]
+                index_data.append(hist)
+                print(f"  [OK] {index_name}: {len(hist)} records")
+            else:
+                print(f"  [FAIL] Failed to fetch {index_name}")
+        except Exception as e:
+            print(f"  [ERROR] Error fetching {index_name}: {e}")
+
+    return index_data
+
+
 def fetch_historical_data(ticker_map, lookback_days=LOOKBACK_DAYS):
     """
     Fetch historical price data for all tickers
@@ -171,6 +217,11 @@ def fetch_historical_data(ticker_map, lookback_days=LOOKBACK_DAYS):
     if failed_tickers:
         print(f"\n  Warning: Failed to fetch {len(failed_tickers)} tickers: {failed_tickers}")
 
+    # Fetch index data
+    index_data = fetch_index_data(lookback_days)
+    if index_data:
+        all_data.extend(index_data)
+
     # Combine all data
     if all_data:
         df_combined = pd.concat(all_data, ignore_index=True)
@@ -178,7 +229,7 @@ def fetch_historical_data(ticker_map, lookback_days=LOOKBACK_DAYS):
 
         # Save to CSV
         df_combined.to_csv(OUTPUT_FILE, index=False)
-        print(f"\n✓ Saved {len(df_combined)} records to {OUTPUT_FILE}")
+        print(f"\n[OK] Saved {len(df_combined)} records to {OUTPUT_FILE}")
         print(f"  Tickers: {df_combined['ticker'].nunique()}")
         print(f"  Date range: {df_combined['date'].min()} to {df_combined['date'].max()}")
 
@@ -187,7 +238,7 @@ def fetch_historical_data(ticker_map, lookback_days=LOOKBACK_DAYS):
 
         return df_combined
     else:
-        print("\n✗ No data fetched!")
+        print("\n[FAIL] No data fetched!")
         return None
 
 
